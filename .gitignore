@@ -1,0 +1,21 @@
+
+# Playwright
+
+# Dependencias de node
+node_modules/
+
+# Artefactos y reportes generados por Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/
+
+# Variables de entorno y credenciales locales
+.env
+.env.*
+
+# Archivos del sistema operativo y editores
+.DS_Store
+Thumbs.db
+.vscode/
