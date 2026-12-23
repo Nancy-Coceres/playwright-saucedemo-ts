@@ -22,7 +22,7 @@ export class InventoryPage {
       const productCard = this.inventoryItems.filter({ hasText: productName });
 
       // Falla con mensaje claro si el nombre de producto indicado no existe en pantalla
-      await expect(productCard, `Producto no encontrado en inventario: "${productName}"`).toHaveCount(1);
+      await expect(productCard, `Verificar que el producto "${productName}" esté disponible en inventario`).toHaveCount(1);
 
       const addButton = productCard.locator("button[data-test*='add-to-cart']");
       await addButton.click();

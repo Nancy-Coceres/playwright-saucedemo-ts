@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { shouldTakeScreenshot, attachScreenshotIfEnabled, attachTestParameters } from '../../utils/allureHelper';
 import { ExcelRow } from '../../utils/excelReader';
 import { LoginPage } from '../../pages/LoginPage';
 import { InventoryPage } from '../../pages/InventoryPage';
@@ -21,8 +22,10 @@ test.describe('Purchases Suite', async () => {
     test(
       `${data.TestCase} - ${data.Description}`,
       { tag: tags },
-      async ({ page }) => {
+      async ({ page }, testInfo) => {
+        attachTestParameters(data);
         const items = data.Items.split(',').map((i) => i.trim()).filter(Boolean);
+        const takeScreenshots = shouldTakeScreenshot(data.Screenshots);
         
         // Validación previa de datos del Excel (fail-fast)
         expect(items.length, `Verificar que ${data.TestCase} tenga al menos 1 producto en Items`).toBeGreaterThan(0);
@@ -33,32 +36,42 @@ test.describe('Purchases Suite', async () => {
         const checkoutPage = new CheckoutPage(page);
 
         // 1. Login con los datos de la fila del Excel
-        await page.goto('/');
-        await loginPage.login(data.Username, data.Password);
-
+        await test.step('1.Iniciar sesión en la aplicación', async()=>{
+          await page.goto('/');
+          await loginPage.login(data.Username, data.Password);
+          await attachScreenshotIfEnabled(page, testInfo, '01 - Login exitoso', takeScreenshots);
+        })
+        
         // 2. Agregar productos y validar cantidad en el badge del carrito
-        await inventoryPage.addProductsByNames(items);
-        expect(await inventoryPage.getItemsQuantityInCart()).toBe(items.length);
-
+        await test.step('2.Seleccionar productos y validar cantidad en badge del carrito', async() => {
+          await inventoryPage.addProductsByNames(items);
+          expect(await inventoryPage.getItemsQuantityInCart()).toBe(items.length);
+          await attachScreenshotIfEnabled(page, testInfo, '02 - Producto agregado al carrito', takeScreenshots);
+        })
+        
         // 3. Ir al carrito, validar los nombres de los productos y avanzar al checkout
-        await inventoryPage.cartLink.click();
-        const actualCartItems = await cartPage.getCartItemNames();
-        expect(actualCartItems).toEqual(items);
-        await cartPage.proceedToCheckout();
+        await test.step('3. Revisar carrito y avanzar al checkout', async() => {
+          await inventoryPage.cartLink.click();
+          const actualCartItems = await cartPage.getCartItemNames();
+          expect(actualCartItems).toEqual(items);
+          await cartPage.proceedToCheckout();
+          await attachScreenshotIfEnabled(page, testInfo, '03 - Vista de checkout', takeScreenshots);
+        })
 
         // 4. Completar información de envío desde el Excel y finalizar la orden
-        await checkoutPage.fillShippingInformation(
-          data.FirstName,
-          data.LastName,
-          data.PostalCode
-        );
-        await checkoutPage.finishOrder();
+        await test.step('4. Completar datos de envío y confirmar compra', async() => {
+          await checkoutPage.fillShippingInformation(
+            data.FirstName,
+            data.LastName,
+            data.PostalCode
+          );
+          await checkoutPage.finishOrder();  
+          await expect(checkoutPage.completeHeader).toHaveText(
+            'Thank you for your order!'
+          );
 
-        // 5. Validar mensaje de confirmación final
-        await expect(checkoutPage.completeHeader).toHaveText(
-          'Thank you for your order!'
-        );
-
+          await attachScreenshotIfEnabled(page, testInfo, '04 - Confirmación de orden', takeScreenshots);
+        })
       }
     );
   }
