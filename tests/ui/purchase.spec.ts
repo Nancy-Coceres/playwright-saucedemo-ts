@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { shouldTakeScreenshot, attachScreenshotIfEnabled, attachTestParameters } from '../../utils/allureHelper';
 import { ExcelRow } from '../../utils/excelReader';
+import { parseBooleanFlag, parseTags } from '../../utils/helpers';
 import { LoginPage } from '../../pages/LoginPage';
 import { InventoryPage } from '../../pages/InventoryPage';
 import { CartPage } from '../../pages/CartPage';
@@ -9,14 +10,11 @@ import { CheckoutPage } from '../../pages/CheckOutPage';
 // Lectura síncrona desde lo cargado en globalSetup
 const purchaseCases: ExcelRow[] = JSON.parse(process.env.PURCHASES_DATA || '[]');
 
-test.describe('Purchases Suite', async () => {
+test.describe('Purchases Suite', () => {
   
   for (const data of purchaseCases) {
     // Convierte "smoke e2e" en ['@smoke', '@e2e'] para Playwright
-    const tags = data.Mark
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((tag) => (tag.startsWith('@') ? tag : `@${tag}`));
+    const tags = parseTags(data.Mark);
 
     //Cada test corresponde a cada línea del excel
     test(
@@ -25,7 +23,8 @@ test.describe('Purchases Suite', async () => {
       async ({ page }, testInfo) => {
         attachTestParameters(data);
         const items = data.Items.split(',').map((i) => i.trim()).filter(Boolean);
-        const takeScreenshots = shouldTakeScreenshot(data.Screenshots);
+        const takeScreenshots = parseBooleanFlag(data.Screenshots);
+        const checkA11y = parseBooleanFlag(data.A11y);
         
         // Validación previa de datos del Excel (fail-fast)
         expect(items.length, `Verificar que ${data.TestCase} tenga al menos 1 producto en Items`).toBeGreaterThan(0);

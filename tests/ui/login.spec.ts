@@ -1,51 +1,60 @@
 import { test, expect } from '@playwright/test';
 import { LoginPage } from '../../pages/LoginPage';
+import { attachScreenshotIfEnabled, attachTestParameters } from '../../utils/allureHelper';
+import { ExcelRow } from '../../utils/excelReader';
+import { parseBooleanFlag, parseTags } from '../../utils/helpers';
 
-const standardUser = process.env.STANDARD_USER;
-const standardPassword = process.env.STANDARD_PASSWORD;
-const lockedOutUser = process.env.LOCKED_OUT_USER;
-const wrongPassword = process.env.WRONG_PASSWORD;
+const loginCases: ExcelRow[] = JSON.parse(process.env.LOGIN_DATA || '[]');
 
 test.describe('Authentication - SauceDemo Login', () => {
-  let loginPage: LoginPage;
 
+  let loginPage: LoginPage;
   test.beforeEach(async ({ page }) => {
     loginPage = new LoginPage(page);
-    await loginPage.goto();
+    await page.goto('/');
   });
+  
+  for (const data of loginCases) {
+    const tags = parseTags(data.Mark);
+    
+    //Cada test corresponde a cada línea del excel
+    test(
+      `${data.TestCase} - ${data.Description}`,
+      { tag: tags },
+      async ({ page }, testInfo) => {
+        attachTestParameters(data);
 
-  test('should log in successfully with valid standard credentials', async ({ page }) => {
-    if (!standardUser || !standardPassword) {
-        throw new Error('Faltan STANDARD_USER o STANDARD_PASSWORD en .env');
-    }
-    await loginPage.login(standardUser, standardPassword);
+        if (!data.Username || !data.Password) {
+          throw new Error(`Falta informar usuario y password en planilla de datos caso ${data.TestCase}`);
+        }
 
-    // Web-first assertions: auto-esperan y reintentan sin sleeps fijos
-    await expect(page).toHaveURL(/.*inventory\.html/);
-    await expect(page.getByTestId('title')).toHaveText('Products');
-  });
+        const takeScreenshots = parseBooleanFlag(data.Screenshots);
+        const checkA11y = parseBooleanFlag(data.A11y);
+        const isSuccessful = parseBooleanFlag(data.Successful);
+        
+        // 1. Login con los datos de la fila del Excel
+        await test.step('1.Iniciar sesión en la aplicación', async()=>{
+          await loginPage.login(data.Username, data.Password);
+        })
 
-  test('should display an error message for a locked out user', async () => {
-    if (!lockedOutUser || !standardPassword) {
-        throw new Error('Faltan LOCKED_OUT_USER o STANDARD_PASSWORD en .env');
-    }
-    await loginPage.login(lockedOutUser, standardPassword);
+        if (isSuccessful){
+          // 2. Validar login exitoso
+          await expect(page).toHaveURL(/.*inventory\.html/);
+          await expect(page.getByTestId('title')).toHaveText('Products');
+          await attachScreenshotIfEnabled(page, testInfo, 'Login exitoso', takeScreenshots);
 
-    await expect(loginPage.errorMessage).toBeVisible();
-    await expect(loginPage.errorMessage).toContainText(
-      'Sorry, this user has been locked out.'
+        } else {
+          // 2. Validar error esperado
+          await expect(loginPage.errorMessage).toBeVisible();
+
+          if (data.ExpectedResult) {
+            await expect(loginPage.errorMessage).toContainText(data.ExpectedResult);
+          }
+         
+          await attachScreenshotIfEnabled(page, testInfo, 'Login fallido', takeScreenshots);
+        }
+        
+      }
     );
-  });
-
-  test('should display an error message when password is invalid', async () => {
-    if (!standardUser || !wrongPassword) {
-        throw new Error('Faltan STANDARD_USER o WRONG_PASSWORD en .env');
-    }
-    await loginPage.login(standardUser, wrongPassword);
-
-    await expect(loginPage.errorMessage).toBeVisible();
-    await expect(loginPage.errorMessage).toContainText(
-      'Username and password do not match any user in this service'
-    );
-  });
+  }
 });

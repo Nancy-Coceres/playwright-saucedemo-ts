@@ -1,22 +1,14 @@
 import { Page, TestInfo } from '@playwright/test';
 import { ExcelRow } from './excelReader';
 import * as allure from 'allure-js-commons';
+import { parseBooleanFlag } from './helpers';
 
 /**
  * Evalúa si el campo Screenshots de la planilla indica que se deben tomar capturas.
  * Acepta: "sí", "si", "yes", "y", "true", "1" (sin importar mayúsculas o espacios).
  */
 export function shouldTakeScreenshot(value: unknown): boolean {
-  if (typeof value === 'boolean') return value;
-  if (value === null || value === undefined) return false;
-
-  const normalized = String(value)
-    .trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, ''); // Quita tildes ("sí" -> "si")
-
-  return ['si', 'yes', 'y', 'true', '1'].includes(normalized);
+  return parseBooleanFlag(value);
 }
 
 /**
