@@ -22,3 +22,7 @@ Thumbs.db
 
 # Archivos temporales de xls
 ~$*.xls*
+
+# Archivos de Allure
+allure-results/
+allure-report/
